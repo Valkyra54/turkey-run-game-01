@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOBBLE RUSH — the last turkey out of Maple Farm</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2a1c10; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(40, 18, 4, 0.35) 100%);
+  }
+  #hud {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    font-family: ui-monospace, Menlo, Consolas, monospace; color: #ffe9c4;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+  }
+  .panel { background: rgba(30, 16, 4, 0.55); border: 1px solid rgba(255, 233, 196, 0.3); border-radius: 8px; }
+  #stageBox { position: absolute; top: 14px; left: 14px; padding: 10px 14px; min-width: 240px; }
+  #stage { font-size: 16px; font-weight: bold; letter-spacing: 0.08em; color: #ffd76a; }
+  #score { font-size: 14px; margin-top: 4px; }
+  #hearts { font-size: 20px; color: #ff5a4a; letter-spacing: 0.1em; margin-top: 2px; }
+  #distBox { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 340px; padding: 8px 12px; text-align: center; }
+  #distText { font-size: 13px; font-weight: bold; letter-spacing: 0.06em; }
+  #distTrack { height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; margin-top: 5px; }
+  #distFill { height: 100%; width: 0%; background: #ffb347; border-radius: 5px; }
+  #status {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+    font-size: 18px; font-weight: bold; letter-spacing: 0.14em; padding: 6px 16px; border-radius: 8px;
+  }
+  #status.spotted { background: rgba(180, 30, 20, 0.75); color: #ffe9c4; }
+  #status.hidden-state { background: rgba(30, 110, 40, 0.75); color: #d8ffd8; }
+  #stamBox { position: absolute; left: 14px; bottom: 14px; width: 220px; padding: 10px 12px; }
+  #stamBox .lbl { font-size: 11px; display: flex; justify-content: space-between; }
+  #stamTrack { height: 10px; background: rgba(255,255,255,0.15); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  #stamFill { height: 100%; width: 100%; background: #7fd08a; border-radius: 5px; }
+  #stamFill.low { background: #ff5a4a; }
+  #controls { position: absolute; right: 14px; bottom: 14px; padding: 8px 12px; font-size: 12px; line-height: 1.7; text-align: right; }
+  #muteBtn { position: absolute; right: 14px; top: 14px; pointer-events: auto; cursor: pointer; padding: 8px 12px; font-size: 12px; font-family: inherit; color: #ffe9c4; background: rgba(30,16,4,0.55); border: 1px solid rgba(255,233,196,0.3); border-radius: 8px; }
+  #message {
+    position: absolute; top: 24%; left: 50%; transform: translateX(-50%);
+    font-size: 20px; font-weight: bold; letter-spacing: 0.05em; color: #ffd76a;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.9); opacity: 0; transition: opacity 0.3s; text-align: center;
+  }
+  #message.show { opacity: 1; }
+  .overlay {
+    position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; color: #ffe9c4;
+    background: rgba(20, 10, 2, 0.55); font-family: ui-monospace, Menlo, Consolas, monospace;
+    pointer-events: auto;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 64px; letter-spacing: 0.06em; color: #ffb347; text-shadow: 0 4px 0 #7a2a10, 0 8px 24px rgba(0,0,0,0.8); }
+  .overlay h2 { font-size: 18px; margin-top: 10px; color: #ffd76a; letter-spacing: 0.1em; }
+  .overlay p { font-size: 15px; line-height: 1.8; margin-top: 18px; max-width: 560px; }
+  .overlay .keys { font-size: 13px; color: #d8ffd8; }
+  .overlay button {
+    margin-top: 26px; padding: 14px 42px; font-size: 20px; font-family: inherit; font-weight: bold;
+    letter-spacing: 0.08em; color: #2a1c10; background: #ffb347; border: none; border-radius: 10px;
+    cursor: pointer; box-shadow: 0 4px 0 #7a2a10;
+  }
+  .overlay button:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a2a10; }
+  #endTitle.escaped { color: #7fd08a; text-shadow: 0 4px 0 #14521c, 0 8px 24px rgba(0,0,0,0.8); }
+  #endTitle.caught { color: #ff5a4a; text-shadow: 0 4px 0 #5a0f08, 0 8px 24px rgba(0,0,0,0.8); }
+  #endStats { font-size: 17px; margin-top: 14px; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="hud">
+  <div id="stageBox" class="panel">
+    <div id="stage">FARMYARD DASH</div>
+    <div id="score">SCORE 0</div>
+    <div id="hearts">♥♥♥</div>
+  </div>
+  <div id="distBox" class="panel">
+    <div id="distText">266 m TO FREEDOM</div>
+    <div id="distTrack"><div id="distFill"></div></div>
+  </div>
+  <div id="status" class="spotted">SPOTTED!</div>
+  <div id="stamBox" class="panel">
+    <div class="lbl"><span>STAMINA</span><span>SHIFT = SPRINT</span></div>
+    <div id="stamTrack"><div id="stamFill"></div></div>
+  </div>
+  <div id="controls" class="panel">WASD / ARROWS — run &amp; steer<br>SPACE — jump / flap<br>SHIFT — sprint &nbsp;·&nbsp; S — crouch &amp; hide<br>MOUSE — nudge camera &nbsp;·&nbsp; M — mute</div>
+  <button id="muteBtn">🔊 SOUND ON</button>
+  <div id="message"></div>
+</div>
+
+<div id="title" class="overlay">
+  <h1>GOBBLE RUSH</h1>
+  <h2>THE LAST TURKEY OUT OF MAPLE FARM BEFORE DINNER</h2>
+  <p>You are Gus, the last turkey on Maple Farm, and tonight you are the main
+  course. Outrun the farmer across the farmyard, hide in the cornfield while
+  he searches, sprint through the kitchen past the oven and the swinging
+  carving knives — and slip out the back door to the forest gate.</p>
+  <p class="keys">WASD / ARROWS run &amp; steer · SPACE jump / flap · SHIFT sprint (stamina) · S crouch &amp; hide · M mute</p>
+  <button id="startBtn">START THE ESCAPE</button>
+  <p class="keys">3 hearts. Corn restores stamina. Caught three times — or once too
+  slow in the kitchen — and dinner is served.</p>
+</div>
+
+<div id="end" class="overlay hidden">
+  <h1 id="endTitle">ESCAPED!</h1>
+  <div id="endStats"></div>
+  <button id="restartBtn">RUN AGAIN</button>
+  <p class="keys">Press Enter or click RUN AGAIN</p>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
